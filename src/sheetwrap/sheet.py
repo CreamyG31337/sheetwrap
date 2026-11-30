@@ -142,6 +142,80 @@ def legend_height(entries):
     return 18 + sum(entry_height(e) for e in entries)
 
 
+def colorbar_horizontal(page, rect, e):
+    """Horizontal colour bar (CUTS left -> FILLS right) for full-width legend bands."""
+    bands = list(reversed(e["bands"]))
+    breaks = list(reversed(e.get("breaks", [])))
+    left_cap, right_cap = e.get("bottom", ""), e.get("top", "")
+    cap_w = 28
+    bx0 = rect.x0 + (cap_w if left_cap else 4)
+    bx1 = rect.x1 - (cap_w if right_cap else 4)
+    n = len(bands)
+    if not n or bx1 <= bx0:
+        return
+    bw = (bx1 - bx0) / n
+    by0 = rect.y0 + 14
+    by1 = by0 + 14
+    if left_cap:
+        text(page, pymupdf.Rect(rect.x0, by0 + 2, bx0 - 4, by1 + 2), left_cap, size=6.5, bold=True, align=2,
+             colour=BLACK)
+    if right_cap:
+        text(page, pymupdf.Rect(bx1 + 4, by0 + 2, rect.x1, by1 + 2), right_cap, size=6.5, bold=True, align=0,
+             colour=BLACK)
+    for i, b in enumerate(bands):
+        x0 = bx0 + i * bw
+        x1 = x0 + bw
+        page.draw_rect(pymupdf.Rect(x0, by0, x1, by1), color=None, fill=hex_rgb(b["color"]), width=0)
+        if b.get("text"):
+            text(page, pymupdf.Rect(x0, rect.y0 + 2, x1, by0 - 1), b["text"], size=5.8, align=1, colour=BLACK)
+        if i < n - 1 and i < len(breaks):
+            page.draw_line((x1, by1), (x1, by1 + 3), color=BLACK, width=0.4)
+            text(page, pymupdf.Rect(x1 - bw * 0.55, by1 + 3, x1 + bw * 0.55, by1 + 14),
+                 breaks[i], size=5.8, align=1, colour=BLACK)
+    page.draw_rect(pymupdf.Rect(bx0, by0, bx1, by1), color=BLACK, width=0.5)
+
+
+def legend_horizontal_height(entries):
+    has_cb = any(e.get("kind") == "colorbar" for e in entries)
+    others = [e for e in entries if e.get("kind") != "colorbar"]
+    cols = 2 if has_cb else 3
+    rows = (len(others) + cols - 1) // cols if others else 0
+    return 18 + max(44 if has_cb else 0, rows * 18)
+
+
+def legend_horizontal(page, inner, entries):
+    """Draw a horizontal legend: colorbar on the left (if present) and symbol items in columns on the right."""
+    cbs = [e for e in entries if e.get("kind") == "colorbar"]
+    others = [e for e in entries if e.get("kind") != "colorbar"]
+    if cbs and others:
+        cb_w = min(inner.width * 0.50, max(320, 54 * len(cbs[0]["bands"]) + 64))
+        cb_y = inner.y0 + max(0, (inner.height - 44) / 2)
+        colorbar_horizontal(page, pymupdf.Rect(inner.x0, cb_y, inner.x0 + cb_w, cb_y + 44), cbs[0])
+        div_x = inner.x0 + cb_w + 6
+        page.draw_line((div_x, inner.y0 + 2), (div_x, inner.y1 - 2), color=(0.75, 0.75, 0.75), width=0.5)
+        area = pymupdf.Rect(div_x + 6, inner.y0, inner.x1, inner.y1)
+        cols = 2
+    elif cbs:
+        cb_y = inner.y0 + max(0, (inner.height - 44) / 2)
+        colorbar_horizontal(page, pymupdf.Rect(inner.x0, cb_y, inner.x1, cb_y + 44), cbs[0])
+        return
+    else:
+        area = inner
+        cols = 3
+    if not others:
+        return
+    rows = (len(others) + cols - 1) // cols
+    col_w = area.width / cols
+    row_h = min(18, area.height / rows)
+    sym_w = 28
+    for idx, e in enumerate(others):
+        c, r = divmod(idx, rows)
+        cx = area.x0 + c * col_w
+        cy = area.y0 + r * row_h
+        legend_symbol(page, pymupdf.Rect(cx, cy + 1, cx + sym_w, cy + 13), e)
+        text(page, pymupdf.Rect(cx + sym_w + 4, cy + 1, cx + col_w - 4, cy + row_h), e["label"], size=5.8)
+
+
 def bullets(page, inner, lines, size=6.5, line_h=9):
     y = inner.y0
     for s in lines:

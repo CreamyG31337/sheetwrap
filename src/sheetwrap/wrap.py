@@ -185,12 +185,16 @@ def draw_strip(page, strip, pc, logo, sheet_no, n_sheets):
                       [f"{i}. {s}" for i, s in enumerate(notes, 1)])
 
 
-def draw_bottom_band(page, legend_strip, bottom, pc, logo, sheet_no, n_sheets):
-    """Alternate layout: slim right legend strip + full-width bottom info/title band."""
+def draw_bottom_band(page, legend_strip, bottom, pc, logo, sheet_no, n_sheets, horizontal_legend=False):
+    """Alternate layout: right or horizontal legend band + full-width bottom info/title band."""
     entries = pc.get("legend", [])
-    lr = pymupdf.Rect(legend_strip.x0, legend_strip.y0, legend_strip.x1,
-                      min(legend_strip.y1, legend_strip.y0 + sheet.legend_height(entries)))
-    sheet.legend(page, sheet.section(page, lr, "LEGEND"), entries)
+    if entries:
+        if horizontal_legend:
+            sheet.legend_horizontal(page, sheet.section(page, legend_strip, "LEGEND"), entries)
+        else:
+            lr = pymupdf.Rect(legend_strip.x0, legend_strip.y0, legend_strip.x1,
+                              min(legend_strip.y1, legend_strip.y0 + sheet.legend_height(entries)))
+            sheet.legend(page, sheet.section(page, lr, "LEGEND"), entries)
 
     # Bottom band: [NOTES + SIGN CONVENTION] | [LOCATION] | [LOGO + TITLE BLOCK]
     tb_w = 360
@@ -296,8 +300,18 @@ def compose_images(pages, width=1000, gap=20):
     return doc
 
 
-def _layout_boxes(border, layout):
-    """Return (area, boxes) for layout='right' or 'bottom'."""
+def _layout_boxes(border, layout, entries=()):
+    """Return (area, boxes) for layout='right', 'bottom', or 'bottom_wide'."""
+    if layout == "bottom_wide":
+        bottom = pymupdf.Rect(border.x0, border.y1 - BOTTOM_H, border.x1, border.y1)
+        lh = sheet.legend_horizontal_height(entries) if entries else 0
+        if lh:
+            legend_band = pymupdf.Rect(border.x0, bottom.y0 - GAP - lh, border.x1, bottom.y0 - GAP)
+            area = pymupdf.Rect(border.x0 + GAP, border.y0 + GAP, border.x1 - GAP, legend_band.y0 - GAP)
+        else:
+            legend_band = pymupdf.Rect(border.x0, bottom.y0, border.x1, bottom.y0)
+            area = pymupdf.Rect(border.x0 + GAP, border.y0 + GAP, border.x1 - GAP, bottom.y0 - GAP)
+        return area, (legend_band, bottom)
     if layout == "bottom":
         bottom = pymupdf.Rect(border.x0, border.y1 - BOTTOM_H, border.x1, border.y1)
         legend_strip = pymupdf.Rect(border.x1 - LEGEND_W, border.y0, border.x1, bottom.y0 - GAP)
@@ -316,8 +330,9 @@ def build(src, sheets, cfg, logo=None):
 
     `layout` (default "right"): "right" places legend, notes, location and
     title block in a right-hand strip; "bottom" moves notes, location and
-    title block into a full-width bottom band with a slim right legend strip
-    (better for wide, shallow views such as wall scans); "auto" picks
+    title block into a full-width bottom band with a slim right legend strip;
+    "bottom_wide" also places the legend horizontally above the bottom band
+    so wide, shallow views can use the full sheet width; "auto" picks
     whichever gives the larger view scale."""
     fix_dangling_paths(src)
     out = pymupdf.open()
@@ -325,8 +340,8 @@ def build(src, sheets, cfg, logo=None):
         pno = sh["source_page"] - 1
         pc = {**cfg, **sh}
         layout = pc.get("layout", "right")
-        if layout not in ("right", "bottom", "auto"):
-            raise ValueError(f"unknown layout {layout!r} (expected 'right', 'bottom', or 'auto')")
+        if layout not in ("right", "bottom", "bottom_wide", "auto"):
+            raise ValueError(f"unknown layout {layout!r} (expected 'right', 'bottom', 'bottom_wide', or 'auto')")
         sp = src[pno]
         W, H = pc.get("sheet_size") or (sp.rect.width, sp.rect.height)
         page = out.new_page(width=W, height=H)
@@ -334,19 +349,21 @@ def build(src, sheets, cfg, logo=None):
         page.draw_rect(border, color=BLACK, width=1.5)
         clips = split_views(sp)
         ends = pc.get("ends")
-        area_r, boxes_r = _layout_boxes(border, "right")
-        area_b, boxes_b = _layout_boxes(border, "bottom")
-        s_r = _view_scale(area_r, clips, ends)[0]
-        s_b = _view_scale(area_b, clips, ends)[0]
+        entries = pc.get("legend", [])
+        candidates = {k: _layout_boxes(border, k, entries) for k in ("right", "bottom", "bottom_wide")}
+        scales = {k: _view_scale(v[0], clips, ends)[0] for k, v in candidates.items()}
         if layout == "auto":
-            layout = "bottom" if s_b > s_r else "right"
-        elif layout == "right" and s_b >= 1.05 * s_r:
-            pct = (s_b / s_r - 1.0) * 100
-            print(f'hint: sheet {i + 1} would be {pct:.0f}% larger with "layout": "bottom" (wide view)')
-        area, boxes = (area_b, boxes_b) if layout == "bottom" else (area_r, boxes_r)
+            layout = max(("right", "bottom", "bottom_wide"), key=lambda k: scales[k])
+        elif layout == "right":
+            best = max(("bottom", "bottom_wide"), key=lambda k: scales[k])
+            if scales[best] >= 1.05 * scales["right"]:
+                pct = (scales[best] / scales["right"] - 1.0) * 100
+                print(f'hint: sheet {i + 1} would be {pct:.0f}% larger with "layout": "{best}" (wide view)')
+        area, boxes = candidates[layout]
         place_views(page, src, pno, area, clips, pc.get("views", []), ends)
-        if layout == "bottom":
-            draw_bottom_band(page, boxes[0], boxes[1], pc, logo, i + 1, len(sheets))
+        if layout in ("bottom", "bottom_wide"):
+            draw_bottom_band(page, boxes[0], boxes[1], pc, logo, i + 1, len(sheets),
+                             horizontal_legend=(layout == "bottom_wide"))
         else:
             draw_strip(page, boxes[0], pc, logo, i + 1, len(sheets))
     return out
