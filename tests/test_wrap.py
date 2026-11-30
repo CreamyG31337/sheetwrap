@@ -98,11 +98,27 @@ def test_layout_auto_and_hint(capsys):
     wide = _wide_pdf()
     cfg = {"layout": "right", "sheet_size": [1224, 792], "project": "TEST", "legend": []}
     wrap.build(wide, [{"source_page": 1}], cfg)
-    assert '"layout": "bottom"' in capsys.readouterr().out
+    assert '"layout": "bottom_wide"' in capsys.readouterr().out
 
     out = wrap.build(wide, [{"source_page": 1}], {**cfg, "layout": "auto"})
     assert "NOTES" not in out[0].get_text()  # empty notes omitted, bottom band still drawn
     assert out[0].get_text().count("TEST") >= 1
+
+
+def test_layout_bottom_wide_horizontal_legend():
+    wide = _wide_pdf()
+    legend = [
+        {"kind": "colorbar", "top": "FILLS", "bottom": "CUTS",
+         "bands": [{"color": "#0000ff", "text": "10.0 m2"}, {"color": "#ff0000", "text": "5.0 m2"}],
+         "breaks": ["0.000 C"]},
+        {"kind": "line", "color": "#b0189a", "width": 1.0, "label": "OUTLINE"},
+        {"kind": "text", "sample": "+ 0.123C", "label": "GRID NODE"},
+    ]
+    cfg = {"layout": "bottom_wide", "sheet_size": [1224, 792], "project": "TEST", "legend": legend}
+    out = wrap.build(wide, [{"source_page": 1}], cfg)
+    txt = out[0].get_text()
+    for token in ("LEGEND", "CUTS", "FILLS", "10.0 m2", "5.0 m2", "0.000 C", "OUTLINE", "GRID NODE"):
+        assert token in txt
 
 
 def test_open_logo_keeps_svg_css_colours(tmp_path):
