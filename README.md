@@ -13,6 +13,10 @@ title block sheet, without regenerating it in CAD.
   station range, wall side/offset, elevations, end-of-view station
   references and sheet order are computed rather than typed.
 
+![Example sheet built with sheetwrap](docs/sheetwrap_example.png)
+
+*Example 11×17 bottom-layout sheet wrapped by `sheetwrap build`, with vector logo, TBC stepped cut/fill colorbar legend, and computed station/offset title block (synthetic local-grid example).*
+
 ## Install
 
 On the survey PC it is already installed (editable) in the shared `C:\Projects\.venv`. Run it with
