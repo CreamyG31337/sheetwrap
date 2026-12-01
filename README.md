@@ -13,9 +13,9 @@ title block sheet, without regenerating it in CAD.
   station range, wall side/offset, elevations, end-of-view station
   references and sheet order are computed rather than typed.
 
-![Example sheet built with sheetwrap](docs/sheetwrap_example.png)
+![Before and after wrapping a raw viewport screenshot with sheetwrap](docs/sheetwrap_example.png)
 
-*Example 11×17 bottom-layout sheet wrapped by `sheetwrap build`, with vector logo, TBC stepped cut/fill colorbar legend, and computed station/offset title block (synthetic local-grid example).*
+*Left: a plain, gridless TBC-style plan-view screenshot. Right: the same image wrapped losslessly by `sheetwrap build` onto an 11×17 title-blocked sheet, with vector logo, legend, notes, and station/offset/elevation/end-of-view fields computed from the `.rxl` alignment and check CSV (synthetic local-grid example).*
 
 ## Install
 
