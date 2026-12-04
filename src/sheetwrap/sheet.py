@@ -73,6 +73,17 @@ def legend_symbol(page, sym, e):
         page.draw_rect(sym, color=BLACK, width=0.4)
     elif kind == "line":
         page.draw_line((sym.x0, mid), (sym.x1, mid), color=c, width=e.get("width", 2))
+    elif kind == "hatch":
+        # outlined box with 45-degree lines, as a hatched (e.g. "no design") area is drawn in the views
+        box = pymupdf.Rect(sym.x0 + 2, sym.y0 + 1, sym.x1 - 2, sym.y1 - 1)
+        step = float(e.get("spacing", 4))
+        x = box.x0 - box.height
+        while x < box.x1:
+            a = (max(x, box.x0), box.y1 - (max(x, box.x0) - x))
+            b = (min(x + box.height, box.x1), box.y1 - (min(x + box.height, box.x1) - x))
+            page.draw_line(a, b, color=c, width=0.5)
+            x += step
+        page.draw_rect(box, color=c, width=0.6)
     elif kind == "hole":
         # open circle with a short offset line, as drawn in the views
         page.draw_circle((sym.x0 + 8, mid), 2, color=c, width=0.6)

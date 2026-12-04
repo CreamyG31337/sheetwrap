@@ -52,12 +52,12 @@ def test_colorbar_legend_and_holes_label():
     bar = {"kind": "colorbar", "top": "FILLS", "bottom": "CUTS",
            "bands": [{"color": "#0000ff", "text": "1.0 m2"}, {"color": "#ffffff"}, {"color": "#ff0000", "text": "2.0 m2"}],
            "breaks": ["0.100 F", "0.030 C"]}
-    entries = [bar, {"kind": "line", "label": "OUTLINE"}]
-    assert sheet.legend_height(entries) == 18 + 26 + 3 * sheet.COLORBAR_BAND_H + sheet.LEGEND_ROW_H
+    entries = [bar, {"kind": "line", "label": "OUTLINE"}, {"kind": "hatch", "color": "#555555", "label": "NO DESIGN"}]
+    assert sheet.legend_height(entries) == 18 + 26 + 3 * sheet.COLORBAR_BAND_H + 2 * sheet.LEGEND_ROW_H
     out = wrap.build(two_view_pdf(), [{"source_page": 1}],
                      {"legend": entries, "holes_label": "SCAN", "holes": "53 POINTS"})
     words = pymupdf.open("pdf", out.tobytes())[0].get_text()
-    for w in ("FILLS", "CUTS", "0.100 F", "0.030 C", "2.0 m2", "OUTLINE", "SCAN", "53 POINTS"):
+    for w in ("FILLS", "CUTS", "0.100 F", "0.030 C", "2.0 m2", "OUTLINE", "NO DESIGN", "SCAN", "53 POINTS"):
         assert w in words, w
 
 
