@@ -72,7 +72,8 @@ def legend_symbol(page, sym, e):
                            color=None, fill=rgb, width=0)
         page.draw_rect(sym, color=BLACK, width=0.4)
     elif kind == "line":
-        page.draw_line((sym.x0, mid), (sym.x1, mid), color=c, width=e.get("width", 2))
+        dashes = e.get("dashes") or ("[4 2] 0" if e.get("dashed") else None)
+        page.draw_line((sym.x0, mid), (sym.x1, mid), color=c, width=e.get("width", 2), dashes=dashes)
     elif kind == "hatch":
         # outlined box with 45-degree lines, as a hatched (e.g. "no design") area is drawn in the views
         box = pymupdf.Rect(sym.x0 + 2, sym.y0 + 1, sym.x1 - 2, sym.y1 - 1)
