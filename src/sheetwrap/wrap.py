@@ -45,18 +45,21 @@ def fix_dangling_paths(doc):
             doc.update_stream(xref, fixed)
 
 
-def split_views(sp):
+def split_views(sp, split=True):
     """Source clip rects for the page's views, top to bottom, split between
-    the two largest images. One view if the page has fewer images."""
+    the two largest images. One view if the page has fewer images, if
+    `split` is False, or if a split would leave a view empty (e.g. small
+    images carried inside vector content placed with show_pdf_page)."""
     boxes = [pymupdf.Rect(b[1]) & sp.rect for b in sp.get_bboxlog()]
     boxes = [b for b in boxes if not b.is_empty]
-    imgs = sorted((pymupdf.Rect(i["bbox"]) for i in sp.get_image_info()),
-                  key=lambda r: -r.get_area())[:2]
+    whole = pymupdf.Rect()
+    for b in boxes:
+        whole |= b
+    whole = whole if not whole.is_empty else sp.rect
+    imgs = [pymupdf.Rect(i["bbox"]) & sp.rect for i in sp.get_image_info()] if split else []
+    imgs = sorted((r for r in imgs if not r.is_empty), key=lambda r: -r.get_area())[:2]
     if len(imgs) < 2:
-        whole = pymupdf.Rect()
-        for b in boxes:
-            whole |= b
-        return [whole if not whole.is_empty else sp.rect]
+        return [whole]
     upper, lower = sorted(imgs, key=lambda r: r.y0)
     # if the images overlap, the upper one is drawn over the lower one -
     # split at its bottom edge so neither view shows a sliver of the other
@@ -69,6 +72,8 @@ def split_views(sp):
             bottom |= b
     top.y1 = min(top.y1, split)
     bottom.y0 = max(bottom.y0, split)
+    if top.is_empty or bottom.is_empty:
+        return [whole]
     return [top, bottom]
 
 
@@ -347,7 +352,7 @@ def build(src, sheets, cfg, logo=None):
         page = out.new_page(width=W, height=H)
         border = pymupdf.Rect(MARGIN, MARGIN, W - MARGIN, H - MARGIN)
         page.draw_rect(border, color=BLACK, width=1.5)
-        clips = split_views(sp)
+        clips = split_views(sp, split=pc.get("split_views", True))
         ends = pc.get("ends")
         entries = pc.get("legend", [])
         candidates = {k: _layout_boxes(border, k, entries) for k in ("right", "bottom", "bottom_wide")}

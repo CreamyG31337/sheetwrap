@@ -47,6 +47,23 @@ def test_split_views_does_not_overlap():
     assert top.y1 == 570  # overlapping images: split at the upper image's bottom
 
 
+def test_split_views_off_and_empty_half_fall_back_to_one_view():
+    src = two_view_pdf()
+    assert len(wrap.split_views(src[0], split=False)) == 1
+    # vector content placed with show_pdf_page(clip=...) carries the source page's images, positioned off
+    # the page: they must not count as views
+    doc = pymupdf.open()
+    page = doc.new_page(width=1224, height=792)
+    page.draw_rect(pymupdf.Rect(50, 50, 1100, 700), color=(0, 0, 0))
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 20, 20), False)
+    for y in (1300, 1600):
+        page.insert_image(pymupdf.Rect(-600, y, -400, y + 100), pixmap=pix)
+    views = wrap.split_views(doc[0])
+    assert len(views) == 1 and views[0].y1 <= 792
+    out = wrap.build(doc, [{"source_page": 1}], {"sheet_size": [1224, 792]})
+    assert out.page_count == 1
+
+
 def test_colorbar_legend_and_holes_label():
     from sheetwrap import sheet
     bar = {"kind": "colorbar", "top": "FILLS", "bottom": "CUTS",
